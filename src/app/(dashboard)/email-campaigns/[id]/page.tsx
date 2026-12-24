@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { fetchEmailCampaignAction, startEmailCampaignAction, pauseEmailCampaignAction, sendEmailCampaignTestAction } from '@/features/email/campaign-actions';
-import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Mail, RefreshCw, Send, Square } from 'lucide-react';
+import { fetchEmailCampaignAction, startEmailCampaignAction, pauseEmailCampaignAction, sendEmailCampaignTestAction, updateEmailCampaignRecipientsAction } from '@/features/email/campaign-actions';
+import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Mail, Pencil, RefreshCw, Send, Square } from 'lucide-react';
 import type { Database } from '@/types/database.types';
 
 type EmailCampaign = Database['public']['Tables']['email_campaigns']['Row'];
@@ -52,6 +53,12 @@ export default function EmailCampaignDetailPage() {
   const [testError, setTestError] = React.useState<string | null>(null);
   const [testSuccess, setTestSuccess] = React.useState<string | null>(null);
   const [testWarning, setTestWarning] = React.useState<string | null>(null);
+  const [recipientsOpen, setRecipientsOpen] = React.useState(false);
+  const [recipientsText, setRecipientsText] = React.useState('');
+  const [recipientsVersion, setRecipientsVersion] = React.useState('');
+  const [recipientConsent, setRecipientConsent] = React.useState(false);
+  const [recipientsError, setRecipientsError] = React.useState<string | null>(null);
+  const [recipientsSuccess, setRecipientsSuccess] = React.useState<string | null>(null);
 
   const loadCampaign = React.useCallback(async () => {
     setLoading(true);
@@ -144,6 +151,59 @@ export default function EmailCampaignDetailPage() {
     }
   }
 
+  async function editRecipients() {
+    setWorking(true);
+    setError(null);
+    setRecipientsSuccess(null);
+    try {
+      const current: CampaignDetail = await fetchEmailCampaignAction(id);
+      setCampaign(current);
+      if (current.status !== 'draft' && current.status !== 'paused') {
+        throw new Error('Lista poate fi modificată doar în Ciornă sau Pe pauză.');
+      }
+      if (current.recipients.some((recipient) => recipient.status === 'sending')) {
+        throw new Error('Un email este încă în curs de trimitere. Așteptați finalizarea și reîncercați.');
+      }
+      setRecipientsText(current.recipients.filter((recipient) => recipient.status === 'pending').map((recipient) => recipient.email).join('\n'));
+      setRecipientsVersion(current.updated_at);
+      setRecipientConsent(false);
+      setRecipientsError(null);
+      setRecipientsOpen(true);
+    } catch (editError) {
+      setError(editError instanceof Error ? editError.message : 'Lista destinatarilor nu a putut fi încărcată.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function saveRecipients(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setWorking(true);
+    setRecipientsError(null);
+    try {
+      const result = await updateEmailCampaignRecipientsAction({
+        id,
+        expectedUpdatedAt: recipientsVersion,
+        recipientsText,
+        consentConfirmed: recipientConsent,
+      });
+      if (result.error) {
+        setRecipientsError(result.error);
+        return;
+      }
+      if (result.success) {
+        setCampaign((current) => current ? { ...current, recipients: result.recipients } : current);
+        setWarning(result.warning);
+        setRecipientsSuccess('Lista destinatarilor a fost salvată. Campania nu a fost pornită.');
+        setRecipientsOpen(false);
+      }
+    } catch (saveError) {
+      setRecipientsError(saveError instanceof Error ? saveError.message : 'Lista destinatarilor nu a putut fi salvată.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
   if (loading) {
     return <div className="flex h-48 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Se încarcă campania...</div>;
   }
@@ -162,6 +222,7 @@ export default function EmailCampaignDetailPage() {
   const pendingCount = campaign.recipients.filter((recipient) => recipient.status === 'pending' || recipient.status === 'sending').length;
   const canSend = campaign.status === 'draft' || campaign.status === 'paused';
   const canRetry = campaign.status === 'failed' && failedCount > 0;
+  const hasInFlightRecipient = campaign.recipients.some((recipient) => recipient.status === 'sending');
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -289,8 +350,21 @@ export default function EmailCampaignDetailPage() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Destinatari și rezultate</CardTitle>
+        <CardHeader className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="text-base">Destinatari și rezultate</CardTitle>
+            {canSend && (
+              <Button type="button" variant="outline" size="sm" disabled={working || testing || hasInFlightRecipient} onClick={editRecipients} className="gap-2">
+                <Pencil className="h-4 w-4" /> Modifică destinatarii
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-slate-500">
+            {hasInFlightRecipient && canSend
+              ? 'Lista poate fi editată după finalizarea emailului deja rezervat.'
+              : 'Lista poate fi modificată în Ciornă sau Pe pauză. Destinatarii cu trimiteri finalizate sau eșuate sunt păstrați în istoric.'}
+          </p>
+          {recipientsSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">{recipientsSuccess}</p>}
         </CardHeader>
         <CardContent className="p-0">
           <div className="max-h-[34rem] overflow-auto">
@@ -325,6 +399,47 @@ export default function EmailCampaignDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={recipientsOpen} onOpenChange={(open) => { if (!working) setRecipientsOpen(open); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifică destinatarii</DialogTitle>
+            <DialogDescription>
+              Modificați adresele în așteptare sau adăugați altele, câte una pe rând. Destinatarii deja trimiși sau eșuați rămân în istoric, chiar dacă nu apar în câmp; includerea lor în listă nu îi retrimite automat.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveRecipients} className="space-y-4">
+            <label htmlFor="edit-campaign-recipients" className="block text-xs font-medium">
+              Destinatari în așteptare
+              <Textarea
+                id="edit-campaign-recipients"
+                required
+                rows={10}
+                maxLength={256 * 1024}
+                value={recipientsText}
+                onChange={(event) => setRecipientsText(event.target.value)}
+                disabled={working}
+                aria-describedby="edit-campaign-recipients-help"
+                className="mt-1.5 font-mono text-xs"
+              />
+            </label>
+            <p id="edit-campaign-recipients-help" className="text-xs text-slate-500">
+              Cel puțin o adresă în așteptare. Maximum 1.000 de destinatari în total, inclusiv istoricul; duplicatele sunt eliminate automat.
+            </p>
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" required checked={recipientConsent} onChange={(event) => setRecipientConsent(event.target.checked)} disabled={working} />
+              Confirm consimțământul explicit pentru adresele din lista actualizată.
+            </label>
+            {recipientsError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{recipientsError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={working} onClick={() => setRecipientsOpen(false)}>Anulează</Button>
+              <Button type="submit" disabled={working || !recipientConsent} className="gap-2">
+                {working && <Loader2 className="h-4 w-4 animate-spin" />} Salvează destinatarii
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmMode !== null} onOpenChange={(open) => { if (!open) setConfirmMode(null); }}>
         <DialogContent>

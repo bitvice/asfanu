@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEmailCampaignAction, sendEmailCampaignTestAction, startEmailCampaignAction, pauseEmailCampaignAction } from './campaign-actions';
+import { createEmailCampaignAction, sendEmailCampaignTestAction, startEmailCampaignAction, pauseEmailCampaignAction, updateEmailCampaignRecipientsAction } from './campaign-actions';
 
 const mocks = vi.hoisted(() => ({
   getCurrentUserProfile: vi.fn(),
@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   startEmailCampaign: vi.fn(),
   pauseEmailCampaign: vi.fn(),
   createEmailCampaign: vi.fn(),
+  updateEmailCampaignRecipients: vi.fn(),
   logAuditEvent: vi.fn(),
 }));
 
@@ -18,6 +19,7 @@ vi.mock('@/services/email-campaign.service', () => ({
   startEmailCampaign: mocks.startEmailCampaign,
   pauseEmailCampaign: mocks.pauseEmailCampaign,
   createEmailCampaign: mocks.createEmailCampaign,
+  updateEmailCampaignRecipients: mocks.updateEmailCampaignRecipients,
 }));
 vi.mock('@/lib/security/audit', () => ({
   logAuditEvent: mocks.logAuditEvent,
@@ -32,6 +34,67 @@ describe('sendEmailCampaignTestAction', () => {
     mocks.getCurrentUserProfile.mockResolvedValue({ id: 'user-id', role: 'operator' });
     mocks.sendEmailCampaignTest.mockResolvedValue({ sentTo: 'test@example.com', messageId: 'message-id' });
     mocks.logAuditEvent.mockResolvedValue(true);
+  });
+
+  describe('updateEmailCampaignRecipientsAction', () => {
+    const input = {
+      id: 'c0d52830-1f24-4ed1-bebf-3ced5d023d64',
+      expectedUpdatedAt: '2026-12-24T12:00:00.123456+00:00',
+      recipientsText: ' ANA@example.com \nana@example.com\nion@example.com',
+      consentConfirmed: true,
+    };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      mocks.getCurrentUserProfile.mockResolvedValue({ id: 'user-id', role: 'operator' });
+      mocks.updateEmailCampaignRecipients.mockResolvedValue([{ email: 'ana@example.com' }, { email: 'ion@example.com' }]);
+      mocks.logAuditEvent.mockResolvedValue(true);
+    });
+
+    it.each([null, { id: 'user-id', role: 'viewer' }])('refuses unauthorized edits', async (profile) => {
+      mocks.getCurrentUserProfile.mockResolvedValue(profile);
+      await expect(updateEmailCampaignRecipientsAction(input)).rejects.toThrow('permisiunea');
+      expect(mocks.updateEmailCampaignRecipients).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { consentConfirmed: false },
+      { id: 'invalid' },
+      { expectedUpdatedAt: 'invalid' },
+      { recipientsText: 'valid@example.com\ninvalid' },
+      { recipientsText: ' \n ' },
+    ])('rejects invalid input and missing consent before editing', async (invalid) => {
+      expect(await updateEmailCampaignRecipientsAction({ ...input, ...invalid })).toHaveProperty('error');
+      expect(mocks.updateEmailCampaignRecipients).not.toHaveBeenCalled();
+    });
+
+    it('normalizes and deduplicates addresses, keeps the exact version, and audits without starting the campaign', async () => {
+      const result = await updateEmailCampaignRecipientsAction(input);
+      expect(result.success).toBe(true);
+      expect(mocks.updateEmailCampaignRecipients).toHaveBeenCalledWith({
+        id: input.id,
+        expectedUpdatedAt: input.expectedUpdatedAt,
+        recipients: [{ email: 'ana@example.com', name: null }, { email: 'ion@example.com', name: null }],
+      });
+      expect(mocks.logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'UPDATE_EMAIL_CAMPAIGN_RECIPIENTS', entityId: input.id, metadata: { recipient_count: 2 },
+      }));
+      expect(mocks.startEmailCampaign).not.toHaveBeenCalled();
+      expect(mocks.sendEmailCampaignTest).not.toHaveBeenCalled();
+    });
+
+    it('returns database conflict errors explicitly without auditing a failed edit', async () => {
+      mocks.updateEmailCampaignRecipients.mockRejectedValueOnce(new Error('Campania a fost modificată între timp.'));
+      expect(await updateEmailCampaignRecipientsAction(input)).toEqual({ error: 'Campania a fost modificată între timp.' });
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    });
+
+    it('warns about audit failure after a successful save without suggesting the edit failed', async () => {
+      mocks.logAuditEvent.mockResolvedValueOnce(false);
+      const result = await updateEmailCampaignRecipientsAction(input);
+      expect(result.success).toBe(true);
+      expect(result.warning).toContain('Lista a fost salvată');
+    });
   });
 
   it.each([null, { id: 'user-id', role: 'viewer' }])('refuses unauthorized users', async (profile) => {

@@ -83,6 +83,7 @@ O verificare SQL ușoară rulează la fiecare 10 secunde; limita de trimitere r�
    - `supabase/migrations/20261223000001_email_campaigns.sql`
    - `supabase/migrations/20261223210225_email_campaign_dispatch_engine.sql`
    - `supabase/migrations/20261223213449_email_campaign_html_content.sql`
+   - `supabase/migrations/20261224120459_email_campaign_recipient_editing.sql`
 2. În variabilele **Production** ale proiectului Vercel, configurați:
    - `NEXT_PUBLIC_SUPABASE_URL` și `NEXT_PUBLIC_SUPABASE_ANON_KEY` existente;
    - `SUPABASE_SERVICE_ROLE_KEY`, exclusiv server-side;
@@ -109,6 +110,9 @@ O verificare SQL ușoară rulează la fiecare 10 secunde; limita de trimitere r�
   infrastructurii pot mări intervalul. Endpointul nu este apelat inutil în timpul pauzei.
   Campaniile active sunt alternate; mesajele de test nu intră în această coadă.
 - Un email rezervat se poate finaliza chiar dacă operatorul pune campania pe pauză.
+- Editarea destinatarilor este disponibilă în Ciornă și Pe pauză, numai după finalizarea
+  trimiterii deja rezervate. Se înlocuiesc doar adresele în așteptare; rezultatele trimise/eșuate
+  sunt păstrate, iar salvarea nu reia campania. Modificările concurente sunt respinse explicit.
 - Nu există retry automat pentru emailuri eșuate sau rezultate SMTP incerte.
   După un crash/timeout, rezervarea expiră în 5 minute, iar destinatarul primește o eroare
   explicită. Verificați logul SMTP înainte de a folosi reîncercarea manuală.

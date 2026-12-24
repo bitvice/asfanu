@@ -474,6 +474,15 @@ export interface Database {
           pending: number;
         }>;
       };
+      update_email_campaign_recipients: {
+        Args: {
+          p_campaign_id: string;
+          p_recipients: Json;
+          p_expected_updated_at: string;
+          p_consent_confirmed: boolean;
+        };
+        Returns: Database['public']['Tables']['email_campaign_recipients']['Row'][];
+      };
       start_email_campaign: {
         Args: { p_campaign_id: string; p_retry_failed?: boolean };
         Returns: undefined;

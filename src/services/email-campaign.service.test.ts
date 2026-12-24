@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import nodemailer from 'nodemailer';
 import { buildCampaignMessage } from '@/lib/email/campaign-message';
-import { getEmailCampaign, sendEmailCampaignTest } from './email-campaign.service';
+import { getEmailCampaign, sendEmailCampaignTest, updateEmailCampaignRecipients } from './email-campaign.service';
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   single: vi.fn(),
   order: vi.fn(),
   sendMail: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => ({ from: mocks.from })),
+  createClient: vi.fn(async () => ({ from: mocks.from, rpc: mocks.rpc })),
 }));
 
 vi.mock('@/lib/email/smtp-transport', () => ({
@@ -133,5 +134,25 @@ describe('email campaign preview and test delivery', () => {
 
     mocks.sendMail.mockResolvedValueOnce({ accepted: [], rejected: ['test@example.com'] });
     await expect(sendEmailCampaignTest(campaign.id, 'test@example.com')).rejects.toThrow('nu a acceptat');
+  });
+
+  it('updates recipients through the transactional RPC and propagates database errors', async () => {
+    const params = {
+      id: 'campaign-id',
+      expectedUpdatedAt: '2026-12-24T12:00:00.123456Z',
+      recipients: [{ email: 'new@example.com', name: null }],
+    };
+    const saved = [{ id: 'recipient-id', email: 'new@example.com', status: 'pending' }];
+    mocks.rpc.mockResolvedValueOnce({ data: saved, error: null });
+    await expect(updateEmailCampaignRecipients(params)).resolves.toEqual(saved);
+    expect(mocks.rpc).toHaveBeenCalledWith('update_email_campaign_recipients', {
+      p_campaign_id: params.id,
+      p_expected_updated_at: params.expectedUpdatedAt,
+      p_recipients: params.recipients,
+      p_consent_confirmed: true,
+    });
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Un email este încă în curs de trimitere.' } });
+    await expect(updateEmailCampaignRecipients(params)).rejects.toThrow('Un email este încă în curs');
   });
 });

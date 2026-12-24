@@ -13,6 +13,7 @@ import {
   startEmailCampaign,
   pauseEmailCampaign,
   sendEmailCampaignTest,
+  updateEmailCampaignRecipients,
 } from '@/services/email-campaign.service';
 import { logAuditEvent } from '@/lib/security/audit';
 import { revalidatePath } from 'next/cache';
@@ -111,6 +112,45 @@ export async function startEmailCampaignAction(id: string, retryFailed = false) 
   revalidatePath('/email-campaigns');
   revalidatePath(`/email-campaigns/${id}`);
   return { warning: auditSaved ? null : 'Campania a fost pornită, dar evenimentul nu a putut fi salvat în audit.' };
+}
+
+export async function updateEmailCampaignRecipientsAction(rawInput: unknown) {
+  const profile = await requireCampaignManager();
+  const parsed = z.object({
+    id: z.string().uuid(),
+    expectedUpdatedAt: z.string().datetime({ offset: true }),
+    recipientsText: z.string().min(1).max(256 * 1024),
+    consentConfirmed: z.literal(true),
+  }).safeParse(rawInput);
+  if (!parsed.success) {
+    return { error: 'Verificați lista și confirmați consimțământul pentru destinatari.' };
+  }
+
+  let recipients;
+  try {
+    recipients = await updateEmailCampaignRecipients({
+      id: parsed.data.id,
+      expectedUpdatedAt: parsed.data.expectedUpdatedAt,
+      recipients: parseEmailCampaignRecipients(parsed.data.recipientsText),
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Lista destinatarilor nu a putut fi salvată.' };
+  }
+
+  const auditSaved = await logAuditEvent({
+    userId: profile.id,
+    action: 'UPDATE_EMAIL_CAMPAIGN_RECIPIENTS',
+    entityType: 'email_campaign',
+    entityId: parsed.data.id,
+    metadata: { recipient_count: recipients.length },
+  });
+  revalidatePath('/email-campaigns');
+  revalidatePath(`/email-campaigns/${parsed.data.id}`);
+  return {
+    success: true,
+    recipients,
+    warning: auditSaved ? null : 'Lista a fost salvată, dar evenimentul nu a putut fi înregistrat în audit.',
+  };
 }
 
 export async function pauseEmailCampaignAction(id: string) {

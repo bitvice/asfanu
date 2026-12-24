@@ -4,6 +4,7 @@ import type { EmailCampaignRecipientInput } from '@/lib/email/recipients';
 import { buildCampaignMessage } from '@/lib/email/campaign-message';
 import type { CampaignBodyFormat } from '@/lib/email/campaign-content';
 import { assertEmailCampaignWorkerConfigured } from '@/lib/email/dispatch-config';
+import type { Database } from '@/types/database.types';
 
 interface EmailCampaignStats {
   campaign_id: string;
@@ -68,6 +69,24 @@ export async function getEmailCampaigns() {
     ...campaign,
     stats: statsByCampaign.get(campaign.id) || { total: 0, sent: 0, failed: 0, pending: 0 },
   }));
+}
+
+export async function updateEmailCampaignRecipients(params: {
+  id: string;
+  recipients: EmailCampaignRecipientInput[];
+  expectedUpdatedAt: string;
+}): Promise<Database['public']['Tables']['email_campaign_recipients']['Row'][]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('update_email_campaign_recipients', {
+    p_campaign_id: params.id,
+    p_recipients: params.recipients,
+    p_expected_updated_at: params.expectedUpdatedAt,
+    p_consent_confirmed: true,
+  });
+  if (error || !data) {
+    throw new Error(`Lista destinatarilor nu a fost salvată: ${error?.message || 'Lipsește rezultatul actualizării.'}`);
+  }
+  return data;
 }
 
 export async function getEmailCampaign(id: string) {
