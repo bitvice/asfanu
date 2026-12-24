@@ -18,8 +18,13 @@ export interface AuditParams {
     | 'SUBSCRIBE_FAMILY'
     | 'UNSUBSCRIBE_FAMILY'
     | 'SEND_VOUCHER_EMAIL'
-    | 'TEST_SMTP_CONNECTION';
-  entityType: 'registration' | 'child' | 'user' | 'import' | 'campaign' | 'campaign_subscription' | 'smtp_settings';
+    | 'TEST_SMTP_CONNECTION'
+    | 'CREATE_EMAIL_CAMPAIGN'
+    | 'SEND_EMAIL_CAMPAIGN'
+    | 'START_EMAIL_CAMPAIGN'
+    | 'PAUSE_EMAIL_CAMPAIGN'
+    | 'TEST_EMAIL_CAMPAIGN';
+  entityType: 'registration' | 'child' | 'user' | 'import' | 'campaign' | 'campaign_subscription' | 'smtp_settings' | 'email_campaign';
   entityId?: string;
   metadata?: Record<string, unknown>;
 }

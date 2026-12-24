@@ -373,6 +373,123 @@ export interface Database {
           email_sent_to?: string | null;
         };
       };
+      email_campaigns: {
+        Row: {
+          id: string;
+          name: string;
+          subject: string;
+          body: string;
+          body_format: 'text' | 'html';
+          status: 'draft' | 'sending' | 'paused' | 'sent' | 'failed';
+          last_dispatched_at: string | null;
+          consent_confirmed_at: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+          sent_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          subject: string;
+          body: string;
+          body_format?: 'text' | 'html';
+          status?: 'draft' | 'sending' | 'paused' | 'sent' | 'failed';
+          last_dispatched_at?: string | null;
+          consent_confirmed_at: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          sent_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          subject?: string;
+          body?: string;
+          body_format?: 'text' | 'html';
+          status?: 'draft' | 'sending' | 'paused' | 'sent' | 'failed';
+          last_dispatched_at?: string | null;
+          consent_confirmed_at?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          sent_at?: string | null;
+        };
+      };
+      email_campaign_recipients: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          email: string;
+          name: string | null;
+          status: 'pending' | 'sending' | 'sent' | 'failed';
+          error: string | null;
+          smtp_message_id: string | null;
+          sent_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          email: string;
+          name?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed';
+          error?: string | null;
+          smtp_message_id?: string | null;
+          sent_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          email?: string;
+          name?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed';
+          error?: string | null;
+          smtp_message_id?: string | null;
+          sent_at?: string | null;
+          updated_at?: string;
+        };
+      };
+    };
+    Functions: {
+      create_email_campaign_with_recipients: {
+        Args: {
+          p_name: string;
+          p_subject: string;
+          p_body: string;
+          p_recipients: Json;
+          p_body_format?: 'text' | 'html';
+        };
+        Returns: string;
+      };
+      get_email_campaign_stats: {
+        Args: Record<string, never>;
+        Returns: Array<{
+          campaign_id: string;
+          total: number;
+          sent: number;
+          failed: number;
+          pending: number;
+        }>;
+      };
+      start_email_campaign: {
+        Args: { p_campaign_id: string; p_retry_failed?: boolean };
+        Returns: undefined;
+      };
+      pause_email_campaign: {
+        Args: { p_campaign_id: string };
+        Returns: undefined;
+      };
+      claim_email_campaign_delivery: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      finish_email_campaign_delivery: {
+        Args: { p_claim_token: string; p_error?: string | null; p_message_id?: string | null };
+        Returns: undefined;
+      };
     };
   };
 }

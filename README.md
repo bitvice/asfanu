@@ -52,6 +52,20 @@ Sistem web modern de gestiune a familiilor numeroase înregistrate în cadrul **
   - `Viewer`: Vizualizare înregistrări cu CNP maskat.
 - **Jurnal Audit**: Monitorizare detaliată a tuturor evenimentelor critice (`READ_CNP`, `EXPORT_REGISTRATIONS`, `CREATE_REGISTRATION`, `UPDATE_REGISTRATION`, `DELETE_REGISTRATION`, `DELETE_MULTIPLE_REGISTRATIONS`, `IMPORT_EXCEL`).
 
+### 6. Campanii de email (`/email-campaigns`)
+- Crearea ciornelor cu subiect și editor WYSIWYG, plus introducerea destinatarilor într-un câmp text, câte o adresă de email pe rând (fără antet CSV).
+- Lista este validată, deduplicată și limitată la 1.000 de adrese; rândurile goale sunt ignorate. La creare operatorul confirmă că destinatarii au consimțit să primească mesajele.
+- Editorul pornește cu un șablon HTML curat, cu header, logo ASFANU, subiect, conținut și footer. Butonul „Sursă HTML” permite înlocuirea **întregului email**, inclusiv header/footer, cu un document personalizat; nu se adaugă un al doilea șablon la trimitere. Ciornele vechi în format text își păstrează comportamentul.
+- „Încarcă șablonul de Crăciun” completează, după confirmare, numele, subiectul și mesajul pentru parteneri (Crăciun 2026 / urări pentru 2027), păstrând lista destinatarilor și consimțământul. Include mesajul aprobat și bannerul furnizat de ASFANU, optimizat în `public/email-campaigns/christmas-2026.jpg` și atașat inline. Logo-ul este deja în banner, fără header, titlu de felicitare sau etichete separate; urarea din corpul mesajului este păstrată. Spațierea este adaptată pentru mobil, iar footerul include un link către site-ul ASFANU. Încărcarea șablonului nu salvează și nu pornește campania; campaniile deja salvate nu sunt modificate.
+- Butonul imagine din bara editorului încarcă PNG, JPEG, GIF sau WebP în poziția selectată. Imaginile sunt salvate în conținutul campaniei, apoi trimise ca atașamente inline CID, nu ca imagini base64 în emailul final. Maximum 512 KB/imagine și 1,5 MB pentru documentul HTML cu toate imaginile. Imaginile duplicate sunt atașate o singură dată; imaginile din URL-uri externe lipite în sursă rămân externe și nu sunt descărcate de server.
+- HTML-ul este curățat pe server de scripturi, formulare, iframe-uri și atribute active. Aspectul emailului este izolat de aplicație într-un iframe; editarea vizuală folosește un iframe fără execuție de scripturi (Chrome/Edge/Firefox; modul sursă rămâne disponibil pe Safari/iOS).
+- Pagina campaniei afișează expeditorul, subiectul și o previzualizare a aceluiași șablon HTML. Pentru afișarea în browser, logo-ul este inclus ca data URL din aceiași octeți atașați emailului. Aspectul poate varia în funcție de clientul de email.
+- Câmpul „Adresă de email pentru test” permite trimiterea mesajului către o singură adresă, fără pornirea campaniei sau modificarea destinatarilor și statisticilor. Testul este înregistrat separat în audit.
+- Trimiterea se pornește manual, după confirmare, apoi continuă pe server chiar dacă browserul este închis. Motorul folosește configurația SMTP existentă și impune global minimum 60 de secunde între emailuri, inclusiv între campanii simultane. Pauza și reluarea sunt persistente; un email deja rezervat se poate finaliza după punerea pe pauză.
+- Supabase Cron verifică la fiecare 10 secunde dacă un mesaj este eligibil și doar atunci apelează endpointul securizat, inclusiv pe Vercel Hobby. Verificarea frecventă nu crește rata de trimitere: minimum 60 de secunde sunt impuse în baza de date. Întârzierile nu sunt recuperate prin rafale. Emailurile de test rămân manuale, separate de această coadă.
+- Eșecurile nu sunt reîncercate automat. O trimitere întreruptă este marcată ca incertă după expirarea rezervării de 5 minute; verificați-o în SMTP înainte de reîncercare, deoarece SMTP nu garantează livrare exact-o-dată.
+- Necesită migrațiile `20261223000001_email_campaigns.sql`, `20261223210225_email_campaign_dispatch_engine.sql`, `20261223213449_email_campaign_html_content.sql` și [configurarea schedulerului](docs/DEPLOYMENT_GUIDE.md#6-motorul-de-campanii-email-vercel-hobby--supabase-cron).
+
 ---
 
 ## 🛠️ Instalare și Configurare Locală

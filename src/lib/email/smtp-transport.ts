@@ -21,13 +21,18 @@ export function getSmtpConfig(): SmtpConfig {
   return { host, port, secure, user, pass, from };
 }
 
-export function createSmtpTransport() {
+export function createSmtpTransport(timeouts: {
+  connectionTimeout?: number;
+  greetingTimeout?: number;
+  socketTimeout?: number;
+} = {}) {
   const config = getSmtpConfig();
   if (!config.pass) {
     throw new Error('Parola SMTP nu este configurată (SMTP_PASS). Verificați fișierul .env.local');
   }
 
   return nodemailer.createTransport({
+    ...timeouts,
     host: config.host,
     port: config.port,
     secure: config.secure,

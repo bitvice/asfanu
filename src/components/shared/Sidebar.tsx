@@ -11,12 +11,14 @@ import {
   Settings,
   Heart,
   Megaphone,
+  Mail,
 } from 'lucide-react';
 
 export const navigationItems = [
   { name: 'Panou Principal', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Înregistrări', href: '/registrations', icon: Users },
   { name: 'Campanii', href: '/campaigns', icon: Megaphone },
+  { name: 'Campanii email', href: '/email-campaigns', icon: Mail },
   { name: 'Import Excel', href: '/imports', icon: FileSpreadsheet },
   { name: 'Utilizatori', href: '/users', icon: UserCog },
   { name: 'Setări', href: '/settings', icon: Settings },
