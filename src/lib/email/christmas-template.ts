@@ -8,7 +8,7 @@ export async function buildChristmasCampaignTemplate() {
 
   return {
     name: 'Crăciun 2026 – Parteneri ASFANU',
-    subject: 'Crăciun binecuvântat și un an 2027 plin de bine împreună!',
+    subject: 'Sărbători binecuvântate!',
     body: sanitizeCampaignHtml(`<!DOCTYPE html>
 <html lang="ro">
 <head>

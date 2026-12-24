@@ -5,6 +5,7 @@ import { getCurrentUserProfile } from '@/services/auth.service';
 import { canManageCampaigns } from '@/lib/security/permissions';
 import { parseEmailCampaignRecipients, type EmailCampaignRecipientInput } from '@/lib/email/recipients';
 import { MAX_CAMPAIGN_HTML_BYTES } from '@/lib/email/campaign-content';
+import { EmailCampaignConfigurationError } from '@/lib/email/dispatch-config';
 import { sanitizeCampaignHtml } from '@/lib/email/campaign-html';
 import {
   createEmailCampaign,
@@ -97,7 +98,14 @@ export async function startEmailCampaignAction(id: string, retryFailed = false) 
     throw new Error('Parametrii de pornire a campaniei nu sunt valizi.');
   }
 
-  await startEmailCampaign(parsed.data.id, parsed.data.retryFailed);
+  try {
+    await startEmailCampaign(parsed.data.id, parsed.data.retryFailed);
+  } catch (error) {
+    if (error instanceof EmailCampaignConfigurationError) {
+      return { error: error.message, warning: null };
+    }
+    throw error;
+  }
   const auditSaved = await logAuditEvent({
     userId: profile.id,
     action: 'START_EMAIL_CAMPAIGN',
@@ -111,7 +119,7 @@ export async function startEmailCampaignAction(id: string, retryFailed = false) 
 
   revalidatePath('/email-campaigns');
   revalidatePath(`/email-campaigns/${id}`);
-  return { warning: auditSaved ? null : 'Campania a fost pornită, dar evenimentul nu a putut fi salvat în audit.' };
+  return { error: null, warning: auditSaved ? null : 'Campania a fost pornită, dar evenimentul nu a putut fi salvat în audit.' };
 }
 
 export async function updateEmailCampaignRecipientsAction(rawInput: unknown) {

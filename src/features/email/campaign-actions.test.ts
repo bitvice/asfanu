@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmailCampaignAction, sendEmailCampaignTestAction, startEmailCampaignAction, pauseEmailCampaignAction, updateEmailCampaignRecipientsAction } from './campaign-actions';
+import { EmailCampaignConfigurationError } from '@/lib/email/dispatch-config';
 
 const mocks = vi.hoisted(() => ({
   getCurrentUserProfile: vi.fn(),
@@ -147,6 +148,23 @@ describe('sendEmailCampaignTestAction', () => {
     expect(mocks.logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
       action: 'START_EMAIL_CAMPAIGN', entityId: campaignId,
     }));
+  });
+
+  it.each([
+    ['cron', 'CRON_SECRET'],
+    ['supabaseUrl', 'NEXT_PUBLIC_SUPABASE_URL'],
+    ['supabaseRole', 'SUPABASE_SERVICE_ROLE_KEY'],
+    ['smtp', 'Parola SMTP'],
+  ] as const)('returns a safe actionable error for missing %s configuration without recording a start', async (reason, expected) => {
+    mocks.startEmailCampaign.mockRejectedValueOnce(new EmailCampaignConfigurationError(reason));
+    await expect(startEmailCampaignAction(campaignId)).resolves.toEqual({ error: expect.stringContaining(expected), warning: null });
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not expose unexpected internal errors as configuration details', async () => {
+    mocks.startEmailCampaign.mockRejectedValueOnce(new Error('internal database details'));
+    await expect(startEmailCampaignAction(campaignId)).rejects.toThrow('internal database details');
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it('persists pause through the authenticated control service', async () => {

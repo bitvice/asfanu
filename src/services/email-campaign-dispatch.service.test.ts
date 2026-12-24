@@ -109,6 +109,13 @@ describe('persistent email dispatcher', () => {
     expect(mocks.sendMail).not.toHaveBeenCalled();
   });
 
+  it('identifies a missing Supabase URL before claiming', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    await expect(dispatchNextEmailCampaignMessage()).rejects.toThrow('NEXT_PUBLIC_SUPABASE_URL');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+  });
+
   it('surfaces reservation failures without sending an email', async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'DB unavailable' } });
     await expect(dispatchNextEmailCampaignMessage()).rejects.toThrow('rezerva emailul');

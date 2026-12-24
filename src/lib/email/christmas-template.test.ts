@@ -7,6 +7,7 @@ describe('Christmas partner campaign template', () => {
   it('keeps the approved partner message and sends only the supplied banner inline, without a separate header or tags', async () => {
     const template = await buildChristmasCampaignTemplate();
     const message = await buildCampaignMessage({ ...template, body_format: 'html' });
+    expect(message.subject).toBe('Sărbători binecuvântate!');
     const paragraphs = [
       'Dragi parteneri,',
       'În prag de sărbători, vă mulțumim că ați ales să fiți alături de ASFANU și de comunitatea familiilor numeroase.',

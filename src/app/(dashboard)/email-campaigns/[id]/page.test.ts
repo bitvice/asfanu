@@ -109,10 +109,23 @@ describe('campaign recipient editing', () => {
     mocks.fetchEmailCampaignAction.mockResolvedValue({
       ...campaign, recipients: [recipient('inflight@example.com', 'sending')],
     });
+
     await act(async () => { root.render(createElement(EmailCampaignDetailPage)); });
     const button = Array.from(container.querySelectorAll('button')).find((item) => item.textContent?.includes('Modifică destinatarii'));
     expect(button?.disabled).toBe(true);
     expect(container.textContent).toContain('după finalizarea emailului deja rezervat');
     expect(mocks.updateEmailCampaignRecipientsAction).not.toHaveBeenCalled();
+  });
+
+  it('shows a configuration error without displaying the campaign as started', async () => {
+    mocks.fetchEmailCampaignAction.mockResolvedValue({ ...campaign, status: 'draft' });
+    mocks.startEmailCampaignAction.mockResolvedValue({ error: 'Configurați CRON_SECRET pentru motorul de campanii.' });
+    await act(async () => { root.render(createElement(EmailCampaignDetailPage)); });
+    await click('Pornește campania');
+    await click('Confirmă pornirea');
+    expect(container.textContent).toContain('Configurați CRON_SECRET pentru motorul de campanii.');
+    expect(container.textContent).toContain('Ciornă');
+    expect(container.textContent).not.toContain('Campania rulează pe server');
+    expect(mocks.fetchEmailCampaignAction).toHaveBeenCalledTimes(1);
   });
 });

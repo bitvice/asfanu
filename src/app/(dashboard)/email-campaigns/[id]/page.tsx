@@ -108,6 +108,10 @@ export default function EmailCampaignDetailPage() {
     setWarning(null);
     try {
       const result = await startEmailCampaignAction(id, retryFailed);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
       setWarning(result.warning);
       setCampaign((current) => current ? { ...current, status: 'sending' } : current);
       setCampaign(await fetchEmailCampaignAction(id));
